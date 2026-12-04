@@ -21,7 +21,12 @@ def sanitize_before_llm(text, context="general"):
     )
     if response.status_code == 200:
         return response.json()["data"]["sanitized_content"]
-    return text
+    # Fail closed: never pass the original text to the LLM when sanitization
+    # did not succeed.
+    raise RuntimeError(
+        f"TrustBoost sanitization failed (HTTP {response.status_code}); "
+        "refusing to send unsanitized text to the LLM"
+    )
 
 ## Context modes
 
