@@ -212,20 +212,30 @@ def run_benchmark():
     print("=" * 60)
     latam_jp = [r for r in results if r["lang"] in ("ES-LATAM", "PT-BR", "JA")]
     latam_jp_err = sum(1 for r in latam_jp if r["outcome"] == "error")
+    latam_jp_scored = sum(1 for r in latam_jp if r["outcome"] != "error")
     if latam_jp_err:
         print(f"  ⚠️  Not evaluated: {latam_jp_err} LATAM/JP request(s) failed.")
+    elif latam_jp_scored == 0:
+        print("  ⚠️  Not evaluated: no LATAM/JP cases were scored.")
     else:
         ltp = sum(1 for r in latam_jp if r["outcome"] == "tp")
         lfp = sum(1 for r in latam_jp if r["outcome"] == "fp")
         lfn = sum(1 for r in latam_jp if r["outcome"] == "fn")
         ltn = sum(1 for r in latam_jp if r["outcome"] == "tn")
-        lp = ltp / (ltp + lfp) if (ltp + lfp) > 0 else 1.0
-        lre = ltp / (ltp + lfn) if (ltp + lfn) > 0 else 1.0
-        lfpr = lfp / (lfp + ltn) if (lfp + ltn) > 0 else 0
-        recall_ok = "✅" if lre >= 0.95 else "❌"
-        fpr_ok    = "✅" if lfpr <= 0.05 else "❌"
-        print(f"  LATAM/JP Recall:     {lre:.3f} {recall_ok} (target ≥0.95)")
-        print(f"  LATAM/JP FPR:        {lfpr:.3f} {fpr_ok} (target ≤0.05)")
+        recall_den = ltp + lfn
+        fpr_den = lfp + ltn
+        if recall_den == 0:
+            print("  ⚠️  Not evaluated: no LATAM/JP positive cases were scored.")
+        else:
+            lre = ltp / recall_den
+            recall_ok = "✅" if lre >= 0.95 else "❌"
+            print(f"  LATAM/JP Recall:     {lre:.3f} {recall_ok} (target ≥0.95)")
+        if fpr_den == 0:
+            print("  ⚠️  Not evaluated: no LATAM/JP negative cases were scored.")
+        else:
+            lfpr = lfp / fpr_den
+            fpr_ok = "✅" if lfpr <= 0.05 else "❌"
+            print(f"  LATAM/JP FPR:        {lfpr:.3f} {fpr_ok} (target ≤0.05)")
 
     if err_total:
         print(f"\n❌ Benchmark incomplete: {err_total}/{len(results)} request(s) failed. Re-run when the API is reachable.")
