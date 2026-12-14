@@ -145,5 +145,53 @@ class PerLanguageMetricsTests(unittest.TestCase):
                 self.assertNotIn("1.000", row)
 
 
+class WinConditionZeroDenominatorTests(unittest.TestCase):
+    """Win condition must not report a pass when its denominators are unmeasured."""
+
+    def setUp(self):
+        self._original_corpus = benchmark.CORPUS
+        self._original = benchmark.sanitize
+
+    def tearDown(self):
+        benchmark.CORPUS = self._original_corpus
+        benchmark.sanitize = self._original
+
+    def run_with(self, corpus, fake):
+        benchmark.CORPUS = corpus
+        benchmark.sanitize = fake
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            benchmark.run_benchmark()
+        return out.getvalue()
+
+    def test_no_latam_jp_positives_does_not_report_recall_pass(self):
+        # Only negative LATAM/JP controls scored: recall has no denominator.
+        neg_only = [c for c in self._original_corpus
+                    if c["lang"] in ("ES-LATAM", "PT-BR", "JA") and not c["has_pii"]]
+        en_pos = [c for c in self._original_corpus if c["lang"] == "EN" and c["has_pii"]][:1]
+        text = self.run_with(
+            neg_only + en_pos,
+            lambda t, c="general": ({"risk_category": "CLEAN"}, 10),
+        )
+        win = text.split("RUFLO WIN CONDITION")[1]
+        self.assertIn("no LATAM/JP positive cases were scored", win)
+        self.assertNotIn("Recall:     1.000", win)
+        self.assertNotIn("(target ≥0.95)", win)
+
+    def test_no_latam_jp_negatives_does_not_report_fpr_pass(self):
+        # Only positive LATAM/JP cases scored: FPR has no denominator.
+        pos_only = [c for c in self._original_corpus
+                    if c["lang"] in ("ES-LATAM", "PT-BR", "JA") and c["has_pii"]]
+        en_pos = [c for c in self._original_corpus if c["lang"] == "EN" and c["has_pii"]][:1]
+        text = self.run_with(
+            pos_only + en_pos,
+            lambda t, c="general": ({"risk_category": "PRIVATE"}, 10),
+        )
+        win = text.split("RUFLO WIN CONDITION")[1]
+        self.assertIn("no LATAM/JP negative cases were scored", win)
+        self.assertNotIn("FPR:        0.000", win)
+        self.assertNotIn("(target ≤0.05)", win)
+
+
 if __name__ == "__main__":
     unittest.main()
